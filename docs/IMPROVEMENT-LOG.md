@@ -829,3 +829,22 @@ Cards, in the order done ([FINALIZE-NEW-ENGINE.md](FINALIZE-NEW-ENGINE.md)):
   closed. Not done: anything on the iPhone 14, which stayed unavailable (E8.6).
 - CI passes on e0a2dca (safety-and-tests, published-app, engine). The two
   earlier failures were the audit's grep -q under pipefail, fixed in 5de8a54.
+
+### 2026-12-09: Handle controller haptics exceptions
+
+Result: implemented; physical controller retest pending.
+Pins: unchanged from SunPad 0.4.0.
+
+A SunPad 0.4.0 iPhone crash report identifies an uncaught Core Haptics exception in `SunPadControllerRumble teardownOnQueue` after a controller disconnect.
+The runtime log records the haptics engine stopping before the disconnect cleanup.
+The app creates that engine even when the player leaves Controller Rumble off.
+
+The rumble bridge now catches Core Haptics exceptions during setup, playback and cleanup.
+Cleanup attempts both player and engine shutdown and releases both references even when shutdown throws.
+Playback and setup failures leave rumble unavailable until controller reconciliation rebuilds the engine.
+
+Validation: the new synthetic disconnect test aborts with SIGABRT on the original implementation and passes with this change.
+The tests also cover disabling rumble after an engine stop, playback start and stop exceptions, setup exceptions and controller recovery.
+The full `scripts/check-repository.sh` suite and a clean unsigned iPhoneOS Release app build pass.
+Local evidence stays in the ignored `.work/` directory.
+No fixed app installation or physical gameplay, audio or controller acceptance check has run.
