@@ -12,6 +12,7 @@
 #import <AVFAudio/AVFAudio.h>
 #import <AudioToolbox/AudioToolbox.h>
 
+#include <atomic>
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,7 +44,7 @@ OSStatus RenderEngineAudio(void *, AudioUnitRenderActionFlags *, const AudioTime
 }
 
 void EngineRumble(unsigned short strength) {
-    [[SunPadControllerRumble sharedRumble] setRumbleEnabled:strength > 0];
+    SunPadSetRumble(strength > 0);
 }
 
 // Loads the engine and checks its interface. Returns a message for the player, or nil.
@@ -107,7 +108,7 @@ BOOL StartAudioUnit() {
 
 @implementation SunPadCoreHost {
     CAMetalLayer *_layer;
-    BOOL _running;
+    std::atomic<bool> _running;
     BOOL _applicationActive;
     BOOL _audioInterrupted;
     BOOL _paused;
@@ -136,7 +137,7 @@ BOOL StartAudioUnit() {
 }
 
 - (BOOL)isRunning {
-    return _running;
+    return _running.load(std::memory_order_acquire) ? YES : NO;
 }
 
 - (void)startWithGameRoot:(NSString *)gameRoot
@@ -145,7 +146,7 @@ BOOL StartAudioUnit() {
             userDirectory:(NSString *)userDirectory
                   onError:(void (^)(NSString *))onError {
     (void)gameRoot;
-    if (_running)
+    if (_running.load(std::memory_order_acquire))
         return;
     _onError = [onError copy];
     if (g_engineStarted) {
@@ -233,9 +234,10 @@ BOOL StartAudioUnit() {
         return;
     }
     g_engineStarted = YES;
-    _running = YES;
     SunPadInputState idle = {};
-    [self publishInput:idle];
+    const SmsEmbedPad idlePad = SunPadEnginePad(idle, settings.modernCStickHorizontal, settings.invertCStickVertical);
+    g_engine.setPad(0, &idlePad);
+    _running.store(true, std::memory_order_release);
     _lastSampleTime = CACurrentMediaTime();
     __weak SunPadCoreHost *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -264,7 +266,7 @@ BOOL StartAudioUnit() {
 }
 
 - (void)publishInput:(SunPadInputState)input {
-    if (!_running)
+    if (!_running.load(std::memory_order_acquire))
         return;
     SunPadSettings *settings = [SunPadSettings sharedSettings];
     const SmsEmbedPad pad = SunPadEnginePad(input, settings.modernCStickHorizontal, settings.invertCStickVertical);
@@ -273,7 +275,7 @@ BOOL StartAudioUnit() {
 
 - (void)setRenderScale:(NSInteger)scale {
     _renderScale = scale < 1 ? 1 : (scale > 4 ? 4 : scale);
-    if (_running)
+    if (_running.load(std::memory_order_acquire))
         g_engine.setScale(float(_renderScale));
     SunPadLog(@"engine render scale=%ld source=live", (long)_renderScale);
 }
@@ -288,7 +290,7 @@ BOOL StartAudioUnit() {
 
 - (double)currentSpeed {
     const double target = _choices.sixtyFPS ? 60.0 : 30.0;
-    return _running ? MIN(_fps / target, 1.0) : 0.0;
+    return _running.load(std::memory_order_acquire) ? MIN(_fps / target, 1.0) : 0.0;
 }
 
 - (double)currentVPS {
@@ -296,7 +298,7 @@ BOOL StartAudioUnit() {
 }
 
 - (NSString *)currentPerformanceProfile {
-    return _running ? @"decompilation engine" : @"not started";
+    return _running.load(std::memory_order_acquire) ? @"decompilation engine" : @"not started";
 }
 
 - (NSInteger)currentRenderScale {
@@ -308,13 +310,14 @@ BOOL StartAudioUnit() {
 }
 
 - (NSString *)diagnosticSummary {
+    const BOOL running = _running.load(std::memory_order_acquire) ? YES : NO;
     SmsEmbedStats stats = {};
-    if (_running)
+    if (running)
         g_engine.stats(&stats);
     return [NSString stringWithFormat:
                          @"engine=decompilation interface=%u running=%d frames=%u fps=%.1f lastPresentMs=%.2f "
                           "scale=%ld frameRate=%d aspect=%ld drawable=%@ paused=%d",
-                         SMS_EMBED_VERSION, _running, stats.frames, _fps, stats.lastPresentSeconds * 1000.0,
+                         SMS_EMBED_VERSION, running, stats.frames, _fps, stats.lastPresentSeconds * 1000.0,
                          (long)_renderScale, _choices.sixtyFPS ? 60 : 30, (long)_choices.aspectRatio,
                          NSStringFromCGSize(_drawableSize), _paused];
 }
@@ -322,7 +325,8 @@ BOOL StartAudioUnit() {
 // The game runs until SunPad closes, as on the console: new game data takes
 // effect when SunPad next opens.
 - (void)stop {
-    SunPadLog(@"engine stop requested running=%d: the engine stops with the app", _running);
+    SunPadLog(@"engine stop requested running=%d: the engine stops with the app",
+              _running.load(std::memory_order_acquire) ? 1 : 0);
 }
 
 - (void)restartWithGameRoot:(NSString *)gameRoot
@@ -352,7 +356,7 @@ BOOL StartAudioUnit() {
 // In the background or during an audio interruption the game waits at its
 // next frame with the GPU idle and the audio unit stopped.
 - (void)applySystemPauseState {
-    if (!_running)
+    if (!_running.load(std::memory_order_acquire))
         return;
     const BOOL shouldPause = !_applicationActive || _audioInterrupted;
     if (shouldPause == _paused)

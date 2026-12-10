@@ -23,7 +23,7 @@ for text in required:
     if text not in startup:
         raise SystemExit(f"missing game-data setup guard: {text}")
 
-if startup.index("boot waiting for the disc image") > startup.index("_coreHost ="):
+if startup.index("boot waiting for the disc image") > startup.index("[[SunPadCoreHost alloc] initWithLayer:"):
     raise SystemExit("game-data setup guard must run before the engine host is created")
 
 if 'importConfiguration.title = @"Choose ISO or GCM"' not in source:

@@ -5,10 +5,33 @@
 #import "SunPadDiagnostics.h"
 #import "SunPadInputMixer.h"
 
-#include <atomic>
+#import <os/lock.h>
+
 #include <cmath>
 
 static NSString *const kEnabledKey = @"SunPadNSOGCEnabled";
+
+// Protects the active player-one NSO controller and last-sent rumble state
+// between the main thread (connect/disconnect/menu) and the engine thread
+// (SunPadNSOGCSetRumble).
+static os_unfair_lock g_nsogcRumbleLock = OS_UNFAIR_LOCK_INIT;
+static NSOGCController *g_nsogcRumbleController = nil;
+static int g_nsogcRumbleRequested = -1;
+
+static void SunPadNSOGCSetActiveRumbleController(NSOGCController *controller) {
+    NSOGCController *previous = nil;
+    os_unfair_lock_lock(&g_nsogcRumbleLock);
+    if (g_nsogcRumbleController != controller) {
+        previous = g_nsogcRumbleController;
+        const bool wasRumbling = g_nsogcRumbleRequested == 1;
+        g_nsogcRumbleController = controller;
+        g_nsogcRumbleRequested = -1;
+        if (wasRumbling && previous != nil)
+            [previous setRumble:NO];
+    }
+    os_unfair_lock_unlock(&g_nsogcRumbleLock);
+    (void)previous;
+}
 
 // The controller is a GameCube pad, so its buttons map one to one; the
 // player's face-button mapping is for other layouts. L and R are the
@@ -108,6 +131,7 @@ static SunPadInputState SunPadInputStateFromNSOGC(const nsogc_state &pad) {
     if (previous != nil && ![ready containsObject:previous])
         [self manager:manager didDisconnectController:previous];
     _controller = nil;
+    SunPadNSOGCSetActiveRumbleController(nil);
     NSOGCController *controller = [ready containsObject:previous] ? previous : ready.firstObject;
     if (controller != nil)
         [self manager:manager didConnectController:controller];
@@ -130,6 +154,7 @@ static SunPadInputState SunPadInputStateFromNSOGC(const nsogc_state &pad) {
 
 - (void)disconnect {
     self.enabled = NO;
+    SunPadNSOGCSetActiveRumbleController(nil);
     [NSOGCManager.sharedManager stop];
     SunPadLog(@"nsogc turned off");
     [self notifyConnectionChanged];
@@ -178,6 +203,7 @@ static SunPadInputState SunPadInputStateFromNSOGC(const nsogc_state &pad) {
     if (_controller != nil)
         return;
     _controller = controller;
+    SunPadNSOGCSetActiveRumbleController(controller);
     void (^inputUpdated)(void) = self.inputUpdatedHandler;
     __weak SunPadNSOGCBridge *weakSelf = self;
     __block uint32_t previousButtons = 0;
@@ -202,6 +228,7 @@ static SunPadInputState SunPadInputStateFromNSOGC(const nsogc_state &pad) {
         return;
     controller.inputHandler = nil;
     _controller = nil;
+    SunPadNSOGCSetActiveRumbleController(nil);
     [[SunPadInputMixer sharedMixer] clearInputFromTouch:NO];
     SunPadLog(@"nsogc controller disconnected");
     [self notifyConnectionChanged];
@@ -215,19 +242,23 @@ static SunPadInputState SunPadInputStateFromNSOGC(const nsogc_state &pad) {
 @end
 
 // Replaces the weak default in SunPadControllerRumble.mm. Called on the
-// emulation thread for player one's rumble; true when the NSO controller is
-// connected and took it.
+// engine thread (or main thread when rumble is turned off) for player one's
+// rumble; returns true when the NSO controller is connected and took it.
 extern "C" bool SunPadNSOGCSetRumble(bool enabled) {
-    static std::atomic<int> requested{-1};
-    NSOGCController *controller = NSOGCManager.sharedManager.controllers.firstObject;
+    os_unfair_lock_lock(&g_nsogcRumbleLock);
+    NSOGCController *controller = g_nsogcRumbleController;
     if (controller == nil) {
-        requested.store(-1);
+        g_nsogcRumbleRequested = -1;
+        os_unfair_lock_unlock(&g_nsogcRumbleLock);
         return false;
     }
     if (![SunPadControllerRumble sharedRumble].allowed)
         enabled = false;
-    int value = enabled ? 1 : 0;
-    if (requested.exchange(value) != value)
+    const int value = enabled ? 1 : 0;
+    if (g_nsogcRumbleRequested != value) {
+        g_nsogcRumbleRequested = value;
         [controller setRumble:enabled];
+    }
+    os_unfair_lock_unlock(&g_nsogcRumbleLock);
     return true;
 }

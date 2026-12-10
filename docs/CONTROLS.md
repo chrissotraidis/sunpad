@@ -8,11 +8,11 @@ larger iPads:
 - **Menu:** the persistent **•••** button opens **Display** (Render
   Resolution, Aspect Ratio, Frame Rate, Show FPS Counter), **Controls**
   (Controller Button Mapping, Touch Control Settings, auto-hide with a
-  controller, Controller Rumble), **Saves** (Export Saves, Import Dolphin
-  Save), **Game Data** (import, import from the SunPad folder, Remove Stored
-  Game Data) and **Report a Problem**. Original 4:3 is the default. 16:9 and
-  Fill Screen are marked experimental, and they and the frame rate apply the
-  next time SunPad opens.
+  controller, Controller Rumble, NSO GameCube Controller), **Saves** (Export
+  Saves, Import Dolphin Save), **Game Data** (import, import from the SunPad
+  folder, Remove Stored Game Data) and **Report a Problem**. Original 4:3 is
+  the default. 16:9 and Fill Screen are marked experimental, and they and the
+  frame rate apply the next time SunPad opens.
 - **Customize:** Touch Control Settings has a Move mode that lets controls be
   dragged and saves normalized positions per device class. Reset restores the
   default layout.
@@ -45,10 +45,19 @@ the new engine.
 
 Touch and GameController input merge through the same thread-safe GameCube
 state. Button presses are edge-latched, the strongest stick input wins, and
-analog triggers preserve FLUDD pressure control. SunPad sends that state to
-the engine 60 times a second as a GameCube pad: sticks from -100 to 100,
-analog L and R, and the PAD button bits. Controller rumble follows the game's
-rumble calls when **Controller Rumble** is on.
+analog triggers preserve FLUDD pressure control. SunPad publishes that state
+to the engine on a dedicated 120 Hz input queue (and immediately when a
+controller report arrives) as a GameCube pad: sticks from -100 to 100, analog
+L and R, and the PAD button bits. Controller rumble follows the game's rumble
+calls when **Controller Rumble** is on.
+
+Nintendo's Switch 2 NSO GameCube controller has no iOS GameController driver,
+so SunPad connects it directly over Bluetooth LE through vendored NSOGCKit
+(`apple/ios/NSOGC`). Open **Controls > NSO GameCube Controller** to check its
+status, connect/disconnect, or forget a remembered controller. When connected,
+it acts as player one with full-range sticks and analog triggers, counts as a
+connected controller for auto-hiding touch controls, and receives player-one
+rumble when **Controller Rumble** is on.
 
 The development Mac app's keyboard defaults are in
 [MACOS.md](MACOS.md#keyboard-and-controllers). Apple TV isn't available on
