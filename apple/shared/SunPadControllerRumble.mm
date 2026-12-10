@@ -55,76 +55,85 @@
     _requested.store(false);
     dispatch_async(_queue, ^{
         [self teardownOnQueue];
-        if (controller == nil)
-            return;
-        if (controller.haptics == nil) {
-            SunPadLog(@"controller rumble unavailable reason=no haptics vendor=%@",
-                      controller.vendorName ?: @"unknown");
-            return;
-        }
-        CHHapticEngine *engine =
-            [controller.haptics createEngineWithLocality:GCHapticsLocalityDefault];
-        if (engine == nil) {
-            SunPadLog(@"controller rumble unavailable reason=no haptics engine");
-            return;
-        }
-        engine.playsHapticsOnly = YES;
-        NSError *error = nil;
-        if (![engine startAndReturnError:&error]) {
-            SunPadLog(@"controller rumble engine start failed error=%@",
-                      error.localizedDescription ?: @"unknown");
-            return;
-        }
-        // One continuous, strong and soft event, like the GameCube's single motor.
-        CHHapticEvent *event = [[CHHapticEvent alloc]
-            initWithEventType:CHHapticEventTypeHapticContinuous
-                   parameters:@[
-                       [[CHHapticEventParameter alloc]
-                           initWithParameterID:CHHapticEventParameterIDHapticIntensity
-                                         value:1.0f],
-                       [[CHHapticEventParameter alloc]
-                           initWithParameterID:CHHapticEventParameterIDHapticSharpness
-                                         value:0.1f],
-                   ]
-                 relativeTime:0.0
-                     duration:GCHapticDurationInfinite];
-        CHHapticPattern *pattern =
-            [[CHHapticPattern alloc] initWithEvents:@[event] parameters:@[] error:&error];
-        id<CHHapticPatternPlayer> player =
-            pattern == nil ? nil : [engine createPlayerWithPattern:pattern error:&error];
-        if (player == nil) {
-            SunPadLog(@"controller rumble player unavailable error=%@",
-                      error.localizedDescription ?: @"unknown");
-            [engine stopWithCompletionHandler:nil];
-            return;
-        }
-        // iOS stops the engine in the background and after a haptics server
-        // reset; the next reconcile builds a new one.
-        __weak SunPadControllerRumble *weakSelf = self;
-        __weak CHHapticEngine *weakEngine = engine;
-        void (^markStopped)(NSString *) = ^(NSString *reason) {
-            SunPadControllerRumble *strongSelf = weakSelf;
-            if (strongSelf == nil)
+        @try {
+            if (controller == nil)
                 return;
-            dispatch_async(strongSelf->_queue, ^{
-                if (strongSelf->_engine != weakEngine)
+            if (controller.haptics == nil) {
+                SunPadLog(@"controller rumble unavailable reason=no haptics vendor=%@",
+                          controller.vendorName ?: @"unknown");
+                return;
+            }
+            CHHapticEngine *engine =
+                [controller.haptics createEngineWithLocality:GCHapticsLocalityDefault];
+            if (engine == nil) {
+                SunPadLog(@"controller rumble unavailable reason=no haptics engine");
+                return;
+            }
+            self->_engine = engine;
+            engine.playsHapticsOnly = YES;
+            NSError *error = nil;
+            if (![engine startAndReturnError:&error]) {
+                SunPadLog(@"controller rumble engine start failed error=%@",
+                          error.localizedDescription ?: @"unknown");
+                [self teardownOnQueue];
+                return;
+            }
+            // One continuous, strong and soft event, like the GameCube's single motor.
+            CHHapticEvent *event = [[CHHapticEvent alloc]
+                initWithEventType:CHHapticEventTypeHapticContinuous
+                       parameters:@[
+                           [[CHHapticEventParameter alloc]
+                               initWithParameterID:CHHapticEventParameterIDHapticIntensity
+                                             value:1.0f],
+                           [[CHHapticEventParameter alloc]
+                               initWithParameterID:CHHapticEventParameterIDHapticSharpness
+                                             value:0.1f],
+                       ]
+                     relativeTime:0.0
+                         duration:GCHapticDurationInfinite];
+            CHHapticPattern *pattern =
+                [[CHHapticPattern alloc] initWithEvents:@[event] parameters:@[] error:&error];
+            id<CHHapticPatternPlayer> player =
+                pattern == nil ? nil : [engine createPlayerWithPattern:pattern error:&error];
+            if (player == nil) {
+                SunPadLog(@"controller rumble player unavailable error=%@",
+                          error.localizedDescription ?: @"unknown");
+                [self teardownOnQueue];
+                return;
+            }
+            // iOS stops the engine in the background and after a haptics server
+            // reset; the next reconcile builds a new one.
+            __weak SunPadControllerRumble *weakSelf = self;
+            __weak CHHapticEngine *weakEngine = engine;
+            void (^markStopped)(NSString *) = ^(NSString *reason) {
+                SunPadControllerRumble *strongSelf = weakSelf;
+                if (strongSelf == nil)
                     return;
-                strongSelf->_supported.store(false);
-                strongSelf->_requested.store(false);
-                strongSelf->_needsRestart.store(true);
-                SunPadLog(@"controller rumble stopped reason=%@", reason);
-            });
-        };
-        engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) {
-            markStopped([NSString stringWithFormat:@"%ld", (long)reason]);
-        };
-        engine.resetHandler = ^{
-            markStopped(@"reset");
-        };
-        self->_engine = engine;
-        self->_player = player;
-        self->_supported.store(true);
-        SunPadLog(@"controller rumble ready vendor=%@", controller.vendorName ?: @"unknown");
+                dispatch_async(strongSelf->_queue, ^{
+                    if (strongSelf->_engine != weakEngine)
+                        return;
+                    strongSelf->_supported.store(false);
+                    strongSelf->_requested.store(false);
+                    strongSelf->_needsRestart.store(true);
+                    SunPadLog(@"controller rumble stopped reason=%@", reason);
+                });
+            };
+            engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) {
+                markStopped([NSString stringWithFormat:@"%ld", (long)reason]);
+            };
+            engine.resetHandler = ^{
+                markStopped(@"reset");
+            };
+            self->_player = player;
+            self->_supported.store(true);
+            SunPadLog(@"controller rumble ready vendor=%@", controller.vendorName ?: @"unknown");
+        } @catch (NSException *exception) {
+            [self teardownOnQueue];
+            self->_supported.store(false);
+            self->_requested.store(false);
+            self->_needsRestart.store(true);
+            SunPadLog(@"controller rumble setup exception=%@", exception.reason ?: exception.name);
+        }
     });
 }
 
@@ -135,11 +144,17 @@
         return YES;
     dispatch_async(_queue, ^{
         NSError *error = nil;
-        BOOL success = enabled
-            ? [self->_player startAtTime:CHHapticTimeImmediate error:&error]
-            : [self->_player stopAtTime:CHHapticTimeImmediate error:&error];
+        BOOL success = NO;
+        @try {
+            success = enabled
+                ? [self->_player startAtTime:CHHapticTimeImmediate error:&error]
+                : [self->_player stopAtTime:CHHapticTimeImmediate error:&error];
+        } @catch (NSException *exception) {
+            SunPadLog(@"controller rumble playback exception=%@", exception.reason ?: exception.name);
+        }
         if (!success) {
             self->_supported.store(false);
+            self->_requested.store(false);
             self->_needsRestart.store(true);
             SunPadLog(@"controller rumble failed error=%@",
                       error.localizedDescription ?: @"unknown");
@@ -153,15 +168,37 @@
 - (void)stopPlayer {
     _requested.store(false);
     dispatch_async(_queue, ^{
-        [self->_player stopAtTime:CHHapticTimeImmediate error:nil];
+        if (![self stopPlayerOnQueue]) {
+            self->_supported.store(false);
+            self->_needsRestart.store(true);
+        }
     });
 }
 
+// A disconnected controller can make Core Haptics throw instead of returning an NSError.
+- (BOOL)stopPlayerOnQueue {
+    if (_player == nil)
+        return YES;
+    @try {
+        NSError *error = nil;
+        if ([_player stopAtTime:CHHapticTimeImmediate error:&error])
+            return YES;
+        SunPadLog(@"controller rumble stop failed error=%@", error.localizedDescription ?: @"unknown");
+    } @catch (NSException *exception) {
+        SunPadLog(@"controller rumble stop exception=%@", exception.reason ?: exception.name);
+    }
+    return NO;
+}
+
 - (void)teardownOnQueue {
-    _engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) { (void)reason; };
-    _engine.resetHandler = ^{};
-    [_player stopAtTime:CHHapticTimeImmediate error:nil];
-    [_engine stopWithCompletionHandler:nil];
+    [self stopPlayerOnQueue];
+    @try {
+        _engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) { (void)reason; };
+        _engine.resetHandler = ^{};
+        [_engine stopWithCompletionHandler:nil];
+    } @catch (NSException *exception) {
+        SunPadLog(@"controller rumble teardown exception=%@", exception.reason ?: exception.name);
+    }
     _player = nil;
     _engine = nil;
 }
