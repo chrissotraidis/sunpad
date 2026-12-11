@@ -35,6 +35,11 @@
 		CC000000000000000000011B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000205 /* Assets.xcassets */; };
 		CC000000000000000000011C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000235 /* PrivacyInfo.xcprivacy */; };
 		CC0000000000000000000140 /* SunPadEngineSaves.mm in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000206 /* SunPadEngineSaves.mm */; };
+		DD0000000000000000000101 /* SunPadNSOGCBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000201 /* SunPadNSOGCBridge.mm */; };
+		DD0000000000000000000102 /* nsogc_protocol.c in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000211 /* nsogc_protocol.c */; };
+		DD0000000000000000000103 /* NSOGCController.m in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000213 /* NSOGCController.m */; };
+		DD0000000000000000000104 /* NSOGCManager.m in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000215 /* NSOGCManager.m */; };
+		DD0000000000000000000105 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000220 /* CoreBluetooth.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -83,6 +88,18 @@
 		CC0000000000000000000205 /* SunPad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SunPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000000000000000000206 /* SunPadEngineSaves.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = SunPadEngineSaves.mm; sourceTree = "<group>"; };
 		CC0000000000000000000207 /* SunPadEngineSaves.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SunPadEngineSaves.h; sourceTree = "<group>"; };
+		DD0000000000000000000201 /* SunPadNSOGCBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = SunPadNSOGCBridge.mm; sourceTree = "<group>"; };
+		DD0000000000000000000202 /* SunPadNSOGCBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SunPadNSOGCBridge.h; sourceTree = "<group>"; };
+		DD0000000000000000000211 /* nsogc_protocol.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = nsogc_protocol.c; sourceTree = "<group>"; };
+		DD0000000000000000000212 /* nsogc_protocol.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = nsogc_protocol.h; sourceTree = "<group>"; };
+		DD0000000000000000000213 /* NSOGCController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NSOGCController.m; sourceTree = "<group>"; };
+		DD0000000000000000000214 /* NSOGCController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSOGCController.h; sourceTree = "<group>"; };
+		DD0000000000000000000215 /* NSOGCManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NSOGCManager.m; sourceTree = "<group>"; };
+		DD0000000000000000000216 /* NSOGCManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSOGCManager.h; sourceTree = "<group>"; };
+		DD0000000000000000000217 /* NSOGCInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSOGCInternal.h; sourceTree = "<group>"; };
+		DD0000000000000000000218 /* NSOGCKit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSOGCKit.h; sourceTree = "<group>"; };
+		DD0000000000000000000219 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		DD0000000000000000000220 /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -104,6 +121,7 @@
 				CC0000000000000000000115 /* QuartzCore.framework in Frameworks */,
 				CC0000000000000000000116 /* CoreGraphics.framework in Frameworks */,
 				CC0000000000000000000117 /* GameController.framework in Frameworks */,
+				DD0000000000000000000105 /* CoreBluetooth.framework in Frameworks */,
 				CC0000000000000000000118 /* Metal.framework in Frameworks */,
 				CC0000000000000000000119 /* UIKit.framework in Frameworks */,
 				CC000000000000000000011A /* IOSurface.framework in Frameworks */,
@@ -141,6 +159,9 @@
 				AA0000000000000000000211 /* SunPadGameViewController.h */,
 				AA0000000000000000000203 /* SunPadGameOverlay.mm */,
 				AA0000000000000000000210 /* SunPadGameOverlay.h */,
+				DD0000000000000000000201 /* SunPadNSOGCBridge.mm */,
+				DD0000000000000000000202 /* SunPadNSOGCBridge.h */,
+				DD0000000000000000000401 /* NSOGC */,
 				AA0000000000000000000205 /* Assets.xcassets */,
 				AA0000000000000000000214 /* Info.plist */,
 				AA0000000000000000000235 /* PrivacyInfo.xcprivacy */,
@@ -191,6 +212,7 @@
 				AA0000000000000000000207 /* Metal.framework */,
 				AA0000000000000000000208 /* MetalKit.framework */,
 				AA0000000000000000000209 /* GameController.framework */,
+				DD0000000000000000000220 /* CoreBluetooth.framework */,
 				CC0000000000000000000204 /* IOSurface.framework */,
 			);
 			name = Frameworks;
@@ -202,6 +224,22 @@
 				CC0000000000000000000205 /* SunPad.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		DD0000000000000000000401 /* NSOGC */ = {
+			isa = PBXGroup;
+			children = (
+				DD0000000000000000000219 /* README.md */,
+				DD0000000000000000000218 /* NSOGCKit.h */,
+				DD0000000000000000000212 /* nsogc_protocol.h */,
+				DD0000000000000000000211 /* nsogc_protocol.c */,
+				DD0000000000000000000214 /* NSOGCController.h */,
+				DD0000000000000000000213 /* NSOGCController.m */,
+				DD0000000000000000000216 /* NSOGCManager.h */,
+				DD0000000000000000000215 /* NSOGCManager.m */,
+				DD0000000000000000000217 /* NSOGCInternal.h */,
+			);
+			path = NSOGC;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -304,6 +342,10 @@
 				CC000000000000000000010A /* SunPadGameViewController.mm in Sources */,
 				CC000000000000000000010B /* SunPadGameOverlay.mm in Sources */,
 				CC000000000000000000010C /* SunPadSettings.mm in Sources */,
+				DD0000000000000000000101 /* SunPadNSOGCBridge.mm in Sources */,
+				DD0000000000000000000102 /* nsogc_protocol.c in Sources */,
+				DD0000000000000000000103 /* NSOGCController.m in Sources */,
+				DD0000000000000000000104 /* NSOGCManager.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

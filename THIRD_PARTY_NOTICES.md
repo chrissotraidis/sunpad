@@ -12,6 +12,7 @@ and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) the exact pins.
 | --- | --- | --- |
 | SunPad | GPL-3.0-or-later | [LICENSE](LICENSE) |
 | MoltenVK 1.4.2 (Khronos Group and contributors), linked statically | Apache-2.0 | `SourceNotices/licenses/MoltenVK/LICENSE` in the app, fetched by `scripts/fetch-moltenvk.sh` |
+| NSOGCKit (`pookee/nso-gamecube-ios` at `fe4a2e4`) | MIT | Vendored in [`apple/ios/NSOGC`](apple/ios/NSOGC/README.md) |
 
 The app also carries `SourceNotices`, made by `scripts/package-notices.sh`,
 with the source references and license texts of every dependency initialized

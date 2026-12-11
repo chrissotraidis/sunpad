@@ -7,8 +7,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /* Plays the game's rumble on player one's controller through Core Haptics.
- * The runtime reaches it through SunPadSetRumble, which RecompCore's
- * Pad::Rumble calls for pad 0 on iOS and iPadOS. */
+ * The engine host reaches it through SunPadSetRumble, which checks for a
+ * connected NSO GameCube controller before falling back to Core Haptics. */
 @interface SunPadControllerRumble : NSObject
 
 + (instancetype)sharedRumble;
@@ -25,5 +25,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)setRumbleEnabled:(BOOL)enabled;
 
 @end
+
+#ifdef __cplusplus
+extern "C"
+#endif
+bool SunPadSetRumble(bool enabled);
 
 NS_ASSUME_NONNULL_END

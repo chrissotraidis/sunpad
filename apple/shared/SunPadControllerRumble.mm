@@ -7,6 +7,13 @@
 
 #import "SunPadDiagnostics.h"
 
+// SunPadNSOGCBridge (iOS) replaces this default: it returns true when an NSO
+// GameCube controller over Bluetooth LE is connected and took the rumble.
+extern "C" __attribute__((weak)) bool SunPadNSOGCSetRumble(bool enabled) {
+    (void)enabled;
+    return false;
+}
+
 @implementation SunPadControllerRumble {
     dispatch_queue_t _queue;
     GCController *_controller;           // main thread
@@ -42,8 +49,10 @@
     if (_allowed.exchange(allowed) == static_cast<bool>(allowed))
         return;
     SunPadLog(@"controller rumble allowed=%d", allowed);
-    if (!allowed)
+    if (!allowed) {
         [self stopPlayer];
+        SunPadNSOGCSetRumble(false);
+    }
 }
 
 - (void)useController:(GCController *)controller {
@@ -205,10 +214,11 @@
 
 @end
 
-// Weakly imported by RecompCore's Pad::Rumble and Pad::ResetRumble for pad 0
-// on iOS and iPadOS. Called on the emulation thread.
+// Called by the engine host's rumble callback on the emulation thread.
 extern "C" bool SunPadSetRumble(bool enabled) {
     @autoreleasepool {
+        if (SunPadNSOGCSetRumble(enabled))
+            return true;
         return [[SunPadControllerRumble sharedRumble] setRumbleEnabled:enabled];
     }
 }
